@@ -1,0 +1,101 @@
+scraper:
+  # Service mode:
+  # - oneshot: run configured targets once and exit
+  # - daemon: keep running and re-run targets on an interval (recommended for Docker)
+  run_mode: daemon
+  run_interval_seconds: 60
+  requests_per_minute: 600
+  max_concurrency: 20
+  max_retries: 3
+  timeout_seconds: 20
+  initial_backoff_seconds: 1.0
+  max_backoff_seconds: 20.0
+  random_delay_min_ms: 100
+  random_delay_max_ms: 700
+  # Auto-scale worker concurrency based on queue depth (within this container).
+  autoscale_enabled: false
+  autoscale_min_concurrency: 2
+  autoscale_check_interval_seconds: 5.0
+  autoscale_scale_step: 2
+  autoscale_queue_per_worker_scale_up: 25
+  autoscale_queue_per_worker_scale_down: 5
+
+proxies:
+  enabled: false
+  remove_after_failures: 5
+  min_success_rate: 0.2
+  max_latency_seconds: 15.0
+  # Proxy selection strategy:
+  # - weighted: deterministic scoring based on observed success/latency (default)
+  # - thompson: Bayesian Thompson sampling (predicts success probability & explores)
+  selection_strategy: weighted
+  # How quickly proxy latency EWMA adapts (0.1-0.3 is typical).
+  ewma_alpha: 0.2
+  # Temporary cooldown when a proxy is erroring (seconds).
+  cooldown_base_seconds: 30
+  cooldown_max_seconds: 600
+  # If a proxy fails N times in a row, it is cooled down (temporarily removed from rotation).
+  consecutive_failures_for_cooldown: 3
+  # After too many cooldowns, a proxy is permanently disabled.
+  perma_disable_after_cooldowns: 5
+  # Require some attempts before permanently disabling by success-rate.
+  min_attempts_before_disable: 5
+  # Only consider latency-based cooldown after this many successes.
+  min_successes_for_latency_check: 3
+  sources:
+    # Example file source (one proxy per line).
+    - name: local_file
+      type: file
+      path: proxies.txt
+      proxy_kind: datacenter
+      # Optional auth applied to proxies that don't include user:pass in their URL.
+      # username: your_user
+      # password: your_pass
+
+    # Example env source: export PROXY_LIST="http://user:pass@host:port,http://host2:port"
+    - name: env_list
+      type: env
+      env_var: PROXY_LIST
+      proxy_kind: residential
+
+captcha:
+  # Safety default: detect and fail fast instead of attempting bypass.
+  detect_only: true
+  # If true, the engine will retry (and rotate proxy if enabled) when a challenge is detected.
+  retry_on_detected: false
+  detection_patterns:
+    - "g-recaptcha"
+    - "hcaptcha"
+    - "captcha"
+    - "cf-chl"
+
+headers:
+  accept_languages:
+    - "en-US,en;q=0.9"
+    - "da-DK,da;q=0.9,en;q=0.8"
+  default_accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
+storage:
+  output_dir: data/output
+  backup_dir: data/backups
+  dedupe_state_file: data/state/dedupe.json
+  write_csv: true
+
+monitoring:
+  metrics_enabled: true
+  metrics_port: 9108
+  health_host: 0.0.0.0
+  health_port: 8080
+  log_file: logs/scraper.log
+
+targets:
+  - name: example
+    urls:
+      - "https://example.com"
+    render_js: false
+    wait_for_selector: null
+    wait_timeout_ms: 5000
+    extract:
+      title_selector: "title"
+      links_selector: "a"
+      links_attribute: "href"
